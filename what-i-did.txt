@@ -1,0 +1,9 @@
+i installed pip install beautifulsoup4
+and then ran the code like this 
+python scrap.py > output.csv
+
+the html data i got from .com and i used auto-scroller to load the html data and thed scraped it.
+
+then i found out that output.csv have total vootes but some rows are blank
+for that i removed the total votes column and added .py to randomly add total votes data in install
+pip install pandas numpy

@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Majority Rules</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #1a1a2e;
+            /* Deep dark blue */
+            --card-color: #16213e;
+            --text-color: #e0f7fa;
+            --primary-accent: #0f3460;
+            --option-a-start: #4A90E2;
+            /* Bright Blue */
+            --option-a-end: #50E3C2;
+            /* Bright Teal */
+            --option-b-start: #F5515F;
+            /* Bright Red */
+            --option-b-end: #FF8C00;
+            /* Bright Orange */
+            --correct-color: #28a745;
+            --wrong-color: #dc3545;
+            --neutral-glow: rgba(80, 227, 194, 0.3);
+            --correct-glow: rgba(40, 167, 69, 0.7);
+            --wrong-glow: rgba(220, 53, 69, 0.7);
+        }
+
+        /* Basic Reset */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            /* Disable tap flash */
+        }
+
+        html,
+        body {
+            height: 100%;
+            width: 100%;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            /* Prevent bouncing */
+        }
+
+        /* Main Container */
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            max-height: 100dvh;
+            /* Dynamic viewport height */
+            width: 100%;
+            margin: 0 auto;
+            position: relative;
+            /* For desktop layout */
+        }
+
+        /* --- Status Message (Loading/Error) --- */
+        #status-message {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            font-size: 1.5rem;
+            /* Base size */
+            font-weight: 700;
+            padding: 1.5rem 1rem;
+        }
+
+        #status-message.error {
+            color: var(--wrong-color);
+            font-size: 1.2rem;
+            /* Base size */
+            line-height: 1.5;
+            padding: 0 1rem;
+        }
+
+
+        /* Header with Scores */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 1.5rem 1rem;
+            /* Padding instead of margin */
+            position: absolute;
+            /* Float over game screen */
+            top: 0;
+            left: 0;
+            z-index: 10;
+        }
+
+        .score-box {
+            background: rgba(15, 52, 96, 0.8);
+            /* Semi-transparent */
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            padding: 0.75rem 1.25rem;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            min-width: 100px;
+        }
+
+        .score-box-title {
+            font-size: 0.9rem;
+            /* Increased */
+            font-weight: 700;
+            opacity: 0.7;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .score-box-value {
+            font-size: 2.25rem;
+            /* Increased */
+            font-weight: 900;
+            line-height: 1.2;
+            color: white;
+            transition: transform 0.2s ease;
+        }
+
+        /* Score Pulse Animation */
+        .score-pulse {
+            transform: scale(1.4);
+        }
+
+        /* Game Screen */
+        #game-screen {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: stretch;
+            /* Make children fill height */
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            /* Fill entire container */
+        }
+
+        .option-button {
+            width: 100%;
+            flex-grow: 1;
+            /* Each button takes 50% of height */
+            padding: 1rem 1.5rem 2rem 1.5rem;
+            /* Default padding */
+            font-size: 1.4rem;
+            /* Increased */
+            font-weight: 700;
+            line-height: 1.5;
+            color: white;
+            border: none;
+            border-radius: 0;
+            /* Remove radius for full-screen */
+            cursor: pointer;
+            text-align: center;
+
+            /* Center content */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+
+            box-shadow: 0 8px 20px var(--neutral-glow);
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+
+            /* Ensure text is readable */
+            /* padding-top: 6rem; (Removed) */
+        }
+
+        .option-button:active {
+            transform: scale(0.99);
+            /* Less aggressive scale */
+        }
+
+        .option-button:disabled {
+            cursor: not-allowed;
+        }
+
+        #option-a {
+            background: linear-gradient(135deg, var(--option-a-start), var(--option-a-end));
+            border-bottom: 2px solid var(--bg-color);
+            /* Divider line */
+            padding-top: 8rem;
+            /* Extra padding to clear header */
+        }
+
+        #option-b {
+            background: linear-gradient(135deg, var(--option-b-start), var(--option-b-end));
+        }
+
+        .option-text {
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+
+        .option-text.enter {
+            animation: slideIn 0.3s ease-out 0.1s;
+            animation-fill-mode: backwards;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes popIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes slideOut {
+            to {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+        }
+
+        .percentage-display {
+            font-size: 3.5rem;
+            /* Increased */
+            font-weight: 900;
+            margin-top: 0.75rem;
+            opacity: 0;
+            /* Hidden by default */
+            /* Removed transitions, will use animation */
+        }
+
+        .show-results .percentage-display {
+            animation: popIn 0.3s ease-out forwards;
+        }
+
+        .slide-out-results .percentage-display {
+            animation: slideOut 0.2s ease-in forwards;
+        }
+
+        .vote-display {
+            display: block;
+            font-size: 1.25rem;
+            /* Increased */
+            font-weight: 700;
+            opacity: 0;
+            /* Hidden by default */
+            color: rgba(255, 255, 255, 0.8);
+            margin-top: 0.25rem;
+            /* Removed transitions, will use animation */
+        }
+
+        .show-results .vote-display {
+            animation: popIn 0.3s ease-out 0.1s forwards;
+            /* Staggered */
+        }
+
+        .slide-out-results .vote-display {
+            animation: slideOut 0.2s ease-in forwards;
+        }
+
+        /* Feedback Classes */
+        .correct {
+            animation: pulse-correct 0.4s ease-in-out;
+            /* Faster */
+            box-shadow: 0 0 35px 5px var(--correct-glow) !important;
+            /* Stronger glow */
+            border-top: 4px solid white;
+            /* Emphasize correct choice */
+            border-bottom: 4px solid white;
+        }
+
+        #option-a.correct {
+            border-bottom: 2px solid var(--bg-color);
+        }
+
+        /* Keep divider */
+
+        @keyframes pulse-correct {
+            0% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.04);
+            }
+
+            /* A bit bigger */
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .wrong {
+            box-shadow: 0 0 35px 5px var(--wrong-glow) !important;
+            /* Stronger glow */
+            opacity: 0.7;
+            animation: shake 0.5s;
+            /* transform: scale(0.98); (Removed: shake is enough) */
+        }
+
+        .dimmed {
+            opacity: 0.6;
+        }
+
+        /* Shake Animation */
+        @keyframes shake {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            10%,
+            30%,
+            50%,
+            70%,
+            90% {
+                transform: translateX(-5px);
+            }
+
+            20%,
+            40%,
+            60%,
+            80% {
+                transform: translateX(5px);
+            }
+        }
+
+        /* Game Over Screen */
+        #game-over-screen {
+            display: none;
+            /* Hidden by default */
+            flex-grow: 1;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            animation: fadeIn 0.5s ease;
+            padding: 1.5rem 1rem;
+        }
+
+        #game-over-screen h2 {
+            font-size: 3.5rem;
+            /* Increased */
+            font-weight: 900;
+            margin-bottom: 0.5rem;
+        }
+
+        #game-over-screen p {
+            font-size: 1.4rem;
+            /* Increased */
+            margin-bottom: 1rem;
+            opacity: 0.8;
+        }
+
+        .final-score-box {
+            background: var(--card-color);
+            padding: 2rem;
+            border-radius: 16px;
+            margin-bottom: 2rem;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        .final-score-box .score-box-title {
+            font-size: 1rem;
+        }
+
+        .final-score-box .score-box-value {
+            font-size: 4.5rem;
+            /* Increased */
+            color: var(--option-a-end);
+        }
+
+        #play-again-button {
+            background: linear-gradient(135deg, var(--option-a-start), var(--option-a-end));
+            color: white;
+            font-size: 1.4rem;
+            /* Increased */
+            font-weight: 700;
+            padding: 1rem 2.5rem;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px var(--neutral-glow);
+            transition: all 0.2s ease;
+        }
+
+        #play-again-button:active {
+            transform: scale(0.95);
+            box-shadow: 0 4px 15px var(--neutral-glow);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* --- Desktop & Tablet Styles --- */
+        @media (min-width: 768px) {
+            .container {
+                height: 90vh;
+                max-height: 800px;
+                max-width: 800px;
+                margin: 5vh auto;
+                /* Center vertically and horizontally */
+                border-radius: 24px;
+                box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+                overflow: hidden;
+                /* Enforce rounded corners */
+            }
+
+            .header {
+                padding: 2rem 2.5rem;
+                /* More padding */
+            }
+
+            .score-box {
+                min-width: 130px;
+            }
+
+            .score-box-title {
+                font-size: 1rem;
+            }
+
+            .score-box-value {
+                font-size: 2.5rem;
+            }
+
+            #game-screen {
+                flex-direction: row;
+                /* Side-by-side */
+            }
+
+            .option-button {
+                width: 50%;
+                /* Each takes half width */
+                height: 100%;
+                padding: 3rem;
+                /* Reset padding */
+                font-size: 1.6rem;
+                /* Larger text for desktop */
+                line-height: 1.6;
+            }
+
+            #option-a {
+                border-bottom: none;
+                /* Remove bottom border */
+                border-right: 2px solid var(--bg-color);
+                /* Add side border */
+            }
+
+            .percentage-display {
+                font-size: 4rem;
+                margin-top: 1rem;
+            }
+
+            .vote-display {
+                font-size: 1.4rem;
+            }
+
+            #game-over-screen h2 {
+                font-size: 4rem;
+            }
+
+            #game-over-screen p {
+                font-size: 1.5rem;
+            }
+
+            .final-score-box .score-box-value {
+                font-size: 5rem;
+            }
+
+            #play-again-button {
+                font-size: 1.5rem;
+            }
+
+            #status-message {
+                font-size: 2rem;
+            }
+
+            #status-message.error {
+                font-size: 1.4rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div id="status-message">Loading questions...</div>
+
+        <header class="header" style="display: none;">
+            <div class="score-box">
+                <div class="score-box-title">STREAK</div>
+                <div class="score-box-value" id="current-score">0</div>
+            </div>
+            <div class="score-box">
+                <div class="score-box-title">HIGH SCORE</div>
+                <div class="score-box-value" id="high-score">0</div>
+            </div>
+        </header>
+
+        <main id="game-screen" style="display: none;">
+            <button class="option-button" id="option-a">
+                <span class="option-text">Option A Text</span>
+                <span class="percentage-display" id="perc-a">50%</span>
+                <span class="vote-display" id="vote-a">1.5M Votes</span>
+            </button>
+            <button class="option-button" id="option-b">
+                <span class="option-text">Option B Text</span>
+                <span class="percentage-display" id="perc-b">50%</span>
+                <span class="vote-display" id="vote-b">1.5M Votes</span>
+            </button>
+        </main>
+
+        <div id="game-over-screen">
+            <h2>GAME OVER</h2>
+            <p>You broke the streak!</p>
+            <div class="final-score-box">
+                <div class="score-box-title">FINAL STREAK</div>
+                <div class="score-box-value" id="final-score">0</div>
+            </div>
+            <button id="play-again-button">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        const questions = [];
+
+        // --- GAME STATE ---
+        let currentScore = 0;
+        let highScore = 0;
+        let currentQuestion = {};
+        let availableQuestions = [];
+        let isAnswering = false;
+
+        // --- DOM ELEMENTS ---
+        const statusMessage = document.getElementById('status-message');
+
+        const header = document.querySelector('.header');
+        const gameScreen = document.getElementById('game-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+
+        const currentScoreDisplay = document.getElementById('current-score');
+        const highScoreDisplay = document.getElementById('high-score');
+        const finalScoreDisplay = document.getElementById('final-score');
+
+        const optionAButton = document.getElementById('option-a');
+        const optionBButton = document.getElementById('option-b');
+
+        const optionAText = optionAButton.querySelector('.option-text');
+        const optionBText = optionBButton.querySelector('.option-text');
+
+        const percADisplay = document.getElementById('perc-a');
+        const percBDisplay = document.getElementById('perc-b');
+
+        const voteADisplay = document.getElementById('vote-a');
+        const voteBDisplay = document.getElementById('vote-b');
+
+        const playAgainButton = document.getElementById('play-again-button');
+
+        // --- AUDIO FUNCTION ---
+        // <-- AUDIO ADDED
+        /**
+         * Plays a sound effect from the 'audio' folder.
+         * @param {string} filename - The name of the sound file (e.g., "win.mp3").
+         */
+        function playSound(filename) {
+            try {
+                const audio = new Audio(`audio/${filename}`);
+                audio.play().catch(e => console.warn("Audio play was interrupted:", e));
+            } catch (error) {
+                console.error("Error playing sound:", filename, error);
+            }
+        }
+        // <-- END AUDIO SECTION
+
+        // --- GAME FUNCTIONS ---
+
+        /**
+         * Loads the high score from localStorage.
+         */
+        function loadHighScore() {
+            highScore = parseInt(localStorage.getItem('majorityRulesHighScore')) || 0;
+            highScoreDisplay.textContent = highScore;
+        }
+
+        /**
+         * Saves the high score to localStorage.
+         */
+        function saveHighScore() {
+            localStorage.setItem('majorityRulesHighScore', highScore.toString());
+        }
+
+        /**
+         * Fetches and parses the CSV file from './output.csv'.
+         */
+        async function loadGameData() {
+            try {
+                const response = await fetch('./data_with_votes.csv');
+                if (!response.ok) {
+                    throw new Error(`Could not fetch file. Status: ${response.status}`);
+                }
+                const content = await response.text();
+                parseCSV(content);
+
+                if (questions.length > 0) {
+                    // Successfully loaded. Start the game!
+                    statusMessage.style.display = 'none'; // Hide loading message
+                    header.style.display = 'flex';
+                    gameScreen.style.display = 'flex'; // Show game screen
+                    startGame();
+                } else {
+                    // Failed to parse
+                    statusMessage.textContent = 'Could not load questions. Check file format.';
+                    statusMessage.classList.add('error');
+                }
+            } catch (error) {
+                console.error('Error loading game data:', error);
+                statusMessage.textContent = 'Error: Could not load output.csv. Make sure the file is in the same folder and the server is running.';
+                statusMessage.classList.add('error');
+            }
+        }
+
+
+        /**
+         * Parses the CSV content and populates the 'questions' array.
+         * Format: data_id,option_1_text,option_1_percentage,option_2_text,option_2_percentage,total_votes
+         */
+        function parseCSV(content) {
+            questions.length = 0; // Clear previous questions
+            const lines = content.split('\n');
+
+            // Start from i = 1 to skip the header row
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                // Regex to split by comma, but ignore commas inside double quotes
+                const columns = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+
+                if (columns.length === 6) { // Updated to 6 columns
+                    try {
+                        // Clean quotes and parse values
+                        const textA = columns[1].replace(/^"|"$/g, '').trim();
+                        const percA = parseFloat(columns[2].replace('%', ''));
+                        const textB = columns[3].replace(/^"|"$/g, '').trim();
+                        const percB = parseFloat(columns[4].replace('%', ''));
+                        const total_votes = parseInt(columns[5].trim()); // New column
+
+                        // Validate data
+                        if (!isNaN(percA) && !isNaN(percB) && textA && textB && !isNaN(total_votes)) {
+                            questions.push({ textA, percA, textB, percB, total_votes });
+                        }
+                    } catch (error) {
+                        console.error('Error parsing line:', line, error);
+                    }
+                }
+            }
+            console.log(`Successfully loaded ${questions.length} questions.`);
+        }
+
+        /**
+         * Formats numbers into K (thousands) or M (millions).
+         * @param {number} num - The number to format.
+         * @returns {string} - The formatted string.
+         */
+        function formatVotes(num) {
+            if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            }
+            if (num >= 1000) {
+                return (num / 1000).toFixed(0) + 'K';
+            }
+            return num.toString();
+        }
+
+        /**
+         * Starts a new game.
+         */
+        function startGame() {
+            playSound('start.mp3'); // <-- AUDIO ADDED
+            currentScore = 0;
+            updateScoreDisplay();
+
+            // Hide game over screen
+            gameOverScreen.style.display = 'none';
+
+            // Reset the pool of available questions
+            availableQuestions = [...questions];
+
+            nextQuestion();
+        }
+
+        /**
+         * Loads the next question.
+         */
+        function nextQuestion() {
+            // If we've run out of questions, reset the pool
+            if (availableQuestions.length === 0) {
+                availableQuestions = [...questions];
+            }
+
+            // Get a random question from the pool
+            const questionIndex = Math.floor(Math.random() * availableQuestions.length);
+            currentQuestion = availableQuestions.splice(questionIndex, 1)[0];
+
+            // Reset UI
+            resetButtons();
+
+            // Remove animation class
+            optionAText.classList.remove('enter');
+            optionBText.classList.remove('enter');
+
+            // Set new question text
+            optionAText.textContent = currentQuestion.textA;
+            optionBText.textContent = currentQuestion.textB;
+
+            // Trigger reflow to re-apply animation
+            void optionAText.offsetWidth;
+
+            // Add animation class
+            optionAText.classList.add('enter');
+            optionBText.classList.add('enter');
+
+            // Set percentage text (but keep hidden)
+            percADisplay.textContent = `${currentQuestion.percA}%`;
+            percBDisplay.textContent = `${currentQuestion.percB}%`;
+        }
+
+        /**
+         * Resets button styles and enables them.
+         */
+        function resetButtons() {
+            optionAButton.disabled = false;
+            optionBButton.disabled = false;
+
+            optionAButton.classList.remove('correct', 'wrong', 'dimmed', 'show-results', 'slide-out-results');
+            optionBButton.classList.remove('correct', 'wrong', 'dimmed', 'show-results', 'slide-out-results');
+
+            /* No longer need to remove .visible class */
+
+            isAnswering = false;
+        }
+
+        /**
+         * Handles the user's choice.
+         * @param {string} choice - 'A' or 'B'
+         */
+        function handleChoice(choice) {
+            if (isAnswering) return;
+            isAnswering = true;
+            playSound('click.mp3'); // <-- AUDIO ADDED
+
+            // Disable buttons
+            optionAButton.disabled = true;
+            optionBButton.disabled = true;
+
+            // Calculate votes
+            const totalVotes = currentQuestion.total_votes;
+            const votesA = Math.round((currentQuestion.percA / 100) * totalVotes);
+            const votesB = Math.round((currentQuestion.percB / 100) * totalVotes);
+
+            // Set vote text
+            voteADisplay.textContent = `${formatVotes(votesA)} Votes`;
+            voteBDisplay.textContent = `${formatVotes(votesB)} Votes`;
+
+            // Show percentages and votes by adding class
+            optionAButton.classList.add('show-results');
+            optionBButton.classList.add('show-results');
+
+            const isCorrect = (choice === 'A' && currentQuestion.percA > currentQuestion.percB) ||
+                (choice === 'B' && currentQuestion.percB > currentQuestion.percA) ||
+                (currentQuestion.percA === currentQuestion.percB); // Tie goes to the player
+
+            const correctOption = currentQuestion.percA > currentQuestion.percB ? 'A' : 'B';
+
+            // Apply feedback styles
+            if (correctOption === 'A') {
+                optionAButton.classList.add('correct');
+                optionBButton.classList.add('dimmed');
+            } else {
+                optionBButton.classList.add('correct');
+                optionAButton.classList.add('dimmed');
+            }
+
+            if (!isCorrect) {
+                const wrongButton = (choice === 'A') ? optionAButton : optionBButton;
+                wrongButton.classList.add('wrong');
+                wrongButton.classList.remove('dimmed'); // Show the wrong choice clearly
+            }
+
+            // Process game logic after a delay
+            setTimeout(() => {
+                if (isCorrect) {
+                    // --- CORRECT ---
+                    playSound('correct.mp3'); // <-- AUDIO ADDED
+                    currentScore++;
+                    updateScoreDisplay(true); // 'true' triggers pulse
+
+                    // Add slide-out animation, then call nextQuestion
+                    optionAButton.classList.add('slide-out-results');
+                    optionBButton.classList.add('slide-out-results');
+
+                    setTimeout(nextQuestion, 300); // Wait for slide-out
+                } else {
+                    // --- WRONG ---
+                    playSound('game-over.mp3'); // <-- AUDIO ADDED
+                    endGame(); // End game after feedback
+                }
+            }, 1000); // Shorter 1s delay for feedback
+        }
+
+        /**
+         * Updates the score display, with an optional pulse effect.
+         * @param {boolean} [pulse=false] - Whether to apply the pulse animation.
+         */
+        function updateScoreDisplay(pulse = false) {
+            currentScoreDisplay.textContent = currentScore;
+            if (pulse) {
+                currentScoreDisplay.classList.add('score-pulse');
+                setTimeout(() => {
+                    currentScoreDisplay.classList.remove('score-pulse');
+                }, 200); // Animation duration
+            }
+        }
+
+        /**
+         * Ends the game and shows the game over screen.
+         */
+        function endGame() {
+            // Check for new high score
+            if (currentScore > highScore) {
+                playSound('high-score.mp3'); // <-- AUDIO ADDED
+                highScore = currentScore;
+                saveHighScore();
+                loadHighScore(); // Update display
+            }
+
+            finalScoreDisplay.textContent = currentScore;
+
+            // Show game over screen
+            gameScreen.style.display = 'none';
+            header.style.display = 'none'; // Hide header too
+            gameOverScreen.style.display = 'flex';
+        }
+
+        // --- EVENT LISTENERS ---
+        optionAButton.addEventListener('click', () => handleChoice('A'));
+        optionBButton.addEventListener('click', () => handleChoice('B'));
+        playAgainButton.addEventListener('click', () => {
+            // When playing again, we need to show the game screen and header
+            gameScreen.style.display = 'flex';
+            header.style.display = 'flex';
+            startGame();
+        });
+
+
+        // --- INITIALIZE GAME ---
+        document.addEventListener('DOMContentLoaded', () => {
+            loadHighScore();
+            loadGameData(); // Automatically try to load the CSV
+        });
+    </script>
+
+</body>
+
+</html>
